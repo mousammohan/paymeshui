@@ -26,7 +26,7 @@ class PayMeshConverters {
         TransactionEntity::class,
         ContactEntity::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(PayMeshConverters::class)
@@ -43,7 +43,10 @@ abstract class PayMeshDatabase : RoomDatabase() {
                     context.applicationContext,
                     PayMeshDatabase::class.java,
                     "paymesh_offline.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }
@@ -94,7 +97,6 @@ object PayMeshSeedData {
         val hour = 3_600_000L
         val day = 24 * hour
         return listOf(
-            // Most recent Paid #1 (matches Home screenshot exactly)
             TransactionEntity(
                 counterpartyName = "Aarav Mehta",
                 counterpartyUpi = "aarav.mehta@okhdfc",
@@ -103,14 +105,14 @@ object PayMeshSeedData {
                 isCredit = false,
                 status = TransactionStatus.PAID,
                 dateBucket = "Today",
-                dayOfWeekIndex = 3, // Thursday (peak orange bar)
+                dayOfWeekIndex = 2, // Wed peak
                 timestampMillis = now - 2 * hour,
                 utrRef = "435812904411",
-                channelLabel = "*99# USSD · SIM 1",
+                channelLabel = "Bank call · SIM 1",
                 accountId = primaryAccountId,
-                note = "Lunch split"
+                note = "10:14 AM",
+                verificationSource = "Confirmed by bank SMS"
             ),
-            // Most recent Paid #2 (matches Home screenshot exactly)
             TransactionEntity(
                 counterpartyName = "Blue Tokai Coffee",
                 counterpartyUpi = "bluetokai@hdfcbank",
@@ -119,14 +121,14 @@ object PayMeshSeedData {
                 isCredit = false,
                 status = TransactionStatus.PAID,
                 dateBucket = "Yesterday",
-                dayOfWeekIndex = 5, // Saturday
+                dayOfWeekIndex = 3, // Thu
                 timestampMillis = now - 1 * day - 3 * hour,
                 utrRef = "435788231109",
-                channelLabel = "*99# USSD · SIM 1",
+                channelLabel = "Auto bank route · SIM 1",
                 accountId = primaryAccountId,
-                note = "Cold brew"
+                note = "5:42 PM",
+                verificationSource = "Confirmed by bank call"
             ),
-            // 1 Waiting offline queued payment (matches "1 Waiting" card)
             TransactionEntity(
                 counterpartyName = "Ananya Sharma",
                 counterpartyUpi = "ananya.s@ybl",
@@ -135,74 +137,61 @@ object PayMeshSeedData {
                 isCredit = false,
                 status = TransactionStatus.WAITING,
                 dateBucket = "Today",
-                dayOfWeekIndex = 4, // Friday
+                dayOfWeekIndex = 5, // Sat
                 timestampMillis = now - 40 * 60_000L,
                 utrRef = "PMQ99018442",
-                channelLabel = "Queued · SMS Fallback",
+                channelLabel = "Weak signal · SIM 1",
                 accountId = primaryAccountId,
-                note = "Cab fare (waiting for signal)"
+                note = "Cab fare",
+                verificationSource = "Bank confirmation pending"
             ),
-            // 3 more Paid txns this week so Total = 500 + 240 + 200 + 180 + 120 = ₹1,240 across 5 TXNS!
             TransactionEntity(
-                counterpartyName = "Fresh Mart Express",
-                counterpartyUpi = "freshmart@icici",
-                initials = "FM",
+                counterpartyName = "Salary Credit",
+                counterpartyUpi = "payroll@hdfcbank",
+                initials = "SC",
+                amountPaise = 1850000L, // +₹18,500
+                isCredit = true,
+                status = TransactionStatus.RECEIVED,
+                dateBucket = "12 Dec",
+                dayOfWeekIndex = 2,
+                timestampMillis = now - 2 * day,
+                utrRef = "435644091287",
+                channelLabel = "Bank transfer · SIM 1",
+                accountId = primaryAccountId,
+                note = "Bank transfer",
+                verificationSource = "Confirmed by bank SMS"
+            ),
+            TransactionEntity(
+                counterpartyName = "Metro Card Top-up",
+                counterpartyUpi = "dmrc.pay@sbi",
+                initials = "MC",
                 amountPaise = 20000L, // ₹200
                 isCredit = false,
                 status = TransactionStatus.PAID,
-                dateBucket = "Earlier",
+                dateBucket = "11 Dec",
                 dayOfWeekIndex = 0, // Mon
-                timestampMillis = now - 2 * day,
-                utrRef = "435644091287",
-                channelLabel = "*99# USSD · SIM 1",
-                accountId = primaryAccountId,
-                note = "Groceries"
-            ),
-            TransactionEntity(
-                counterpartyName = "Delhi Metro Rail",
-                counterpartyUpi = "dmrc.pay@sbi",
-                initials = "DM",
-                amountPaise = 18000L, // ₹180
-                isCredit = false,
-                status = TransactionStatus.PAID,
-                dateBucket = "Earlier",
-                dayOfWeekIndex = 1, // Tue
                 timestampMillis = now - 3 * day,
                 utrRef = "435519820412",
-                channelLabel = "*99# USSD · SIM 1",
+                channelLabel = "Bank call · SIM 1",
                 accountId = primaryAccountId,
-                note = "Smart card top-up"
+                note = "9:10 AM",
+                verificationSource = "Confirmed by bank SMS"
             ),
             TransactionEntity(
-                counterpartyName = "Rohan Kapoor",
-                counterpartyUpi = "rohan.k@icici",
-                initials = "RK",
-                amountPaise = 12000L, // ₹120
+                counterpartyName = "Rohan Pharmacy",
+                counterpartyUpi = "rohan.rx@icici",
+                initials = "RP",
+                amountPaise = 30000L, // ₹300
                 isCredit = false,
                 status = TransactionStatus.PAID,
-                dateBucket = "Earlier",
-                dayOfWeekIndex = 4, // Fri
+                dateBucket = "10 Dec",
+                dayOfWeekIndex = 5, // Sat
                 timestampMillis = now - 4 * day,
                 utrRef = "435402119833",
-                channelLabel = "*99# USSD · SIM 1",
+                channelLabel = "Auto bank route · SIM 1",
                 accountId = primaryAccountId,
-                note = "Tea & snacks"
-            ),
-            // Incoming credit for History richness (not counted in weekly spend)
-            TransactionEntity(
-                counterpartyName = "Priya Nair",
-                counterpartyUpi = "priyanair@oksbi",
-                initials = "PN",
-                amountPaise = 150000L, // +₹1,500
-                isCredit = true,
-                status = TransactionStatus.RECEIVED,
-                dateBucket = "Earlier",
-                dayOfWeekIndex = 2, // Wed
-                timestampMillis = now - 5 * day,
-                utrRef = "435289770144",
-                channelLabel = "UPI Credit · SIM 1",
-                accountId = primaryAccountId,
-                note = "Weekend trip settle"
+                note = "8:05 PM",
+                verificationSource = "Confirmed by bank call"
             )
         )
     }

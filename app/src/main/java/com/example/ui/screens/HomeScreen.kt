@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.TransactionEntity
+import com.example.data.model.computeInitials
 import com.example.data.model.formatInr
 import com.example.data.model.formatInrSplit
 import com.example.data.model.formatSignedInr
@@ -57,8 +58,13 @@ import com.example.ui.components.DotMatrixWeeklyChart
 import com.example.ui.components.HeroBalanceCard
 import com.example.ui.components.MonogramAvatar
 import com.example.ui.components.OfflineModeBadge
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import com.example.ui.components.PayMeshLogoMark
 import com.example.ui.components.PulsingAmberDot
+import com.example.ui.components.iosPressScale
 import com.example.ui.theme.AmberPeach
 import com.example.ui.theme.BronzeBadgeBg
 import com.example.ui.theme.BronzeBadgeBorder
@@ -139,7 +145,7 @@ fun HomeScreen(
                     ) {
                         OfflineModeBadge(label = stringResource(R.string.offline_badge_label))
                         MonogramAvatar(
-                            initials = "AK",
+                            initials = computeInitials(state.settings.userName),
                             size = 38.dp,
                             filledAmber = true,
                             onClick = onProfileClick,
@@ -486,13 +492,20 @@ private fun QuickActionTile(
     testTag: String,
     modifier: Modifier = Modifier
 ) {
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        interactionSource = interactionSource,
         modifier = modifier
+            .iosPressScale(interactionSource, 0.94f)
             .height(104.dp)
             .testTag(testTag),
-        shape = RoundedCornerShape(22.dp),
-        color = CardSurface,
+        shape = RoundedCornerShape(24.dp),
+        color = CardSurface.copy(alpha = 0.88f),
         border = BorderStroke(1.dp, HairlineBorder)
     ) {
         Column(
@@ -541,13 +554,20 @@ private fun RecentPaymentRow(
     transaction: TransactionEntity,
     onClick: () -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        interactionSource = interactionSource,
         modifier = Modifier
             .fillMaxWidth()
+            .iosPressScale(interactionSource, 0.98f)
             .testTag("recent_txn_${transaction.initials}"),
-        shape = RoundedCornerShape(16.dp),
-        color = CardSurfaceInset,
+        shape = RoundedCornerShape(18.dp),
+        color = CardSurfaceInset.copy(alpha = 0.9f),
         border = BorderStroke(1.dp, HairlineBorder)
     ) {
         Row(

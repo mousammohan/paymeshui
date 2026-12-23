@@ -6,6 +6,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -16,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +33,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.History
@@ -56,11 +60,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -99,6 +107,204 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+val ButtonGradStart = Color(0xFFF9BF8F)
+val ButtonGradEnd = Color(0xFFF39754)
+val SunsetCopperGlow = Color(0xFF8C481E)
+val SunsetTaupeGlow = Color(0xFF5D4635)
+
+/** Soft iOS-like spring press scale animation driven by interaction source. */
+@Composable
+fun Modifier.iosPressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.965f
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "iosPressScale"
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** Circular frosted dark back button matching Stitch 02–10 designs with 48.dp touch target. */
+@Composable
+fun PayMeshBackButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String = "Back",
+    testTag: String = "back_button"
+) {
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        interactionSource = interactionSource,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .iosPressScale(interactionSource, 0.92f)
+            .size(40.dp)
+            .testTag(testTag),
+        shape = CircleShape,
+        color = Color(0x701A130E),
+        border = BorderStroke(
+            width = 1.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.16f),
+                    HeroCardBorder.copy(alpha = 0.65f)
+                )
+            )
+        )
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = contentDescription,
+                tint = TextPrimary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+/** Signature peach-amber gradient capsule button with circular black arrow badge. */
+@Composable
+fun PayMeshCapsuleButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    showArrow: Boolean = true,
+    testTag: String = "capsule_cta_button"
+) {
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(60.dp)
+            .iosPressScale(interactionSource, 0.97f)
+            .shadow(
+                elevation = if (enabled) 16.dp else 0.dp,
+                shape = RoundedCornerShape(50),
+                ambientColor = AmberPeach.copy(alpha = 0.35f),
+                spotColor = AmberPeach.copy(alpha = 0.3f)
+            )
+            .clip(RoundedCornerShape(50))
+            .background(
+                brush = Brush.horizontalGradient(
+                    colors = if (enabled) {
+                        listOf(ButtonGradStart, ButtonGradEnd)
+                    } else {
+                        listOf(Color(0xFF3E3026), Color(0xFF35281F))
+                    }
+                )
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true),
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+            )
+            .padding(start = 26.dp, end = if (showArrow) 9.dp else 26.dp)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (showArrow) Arrangement.SpaceBetween else Arrangement.Center
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.5.sp,
+                    color = if (enabled) TextOnAmber else TextMuted
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (showArrow) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(if (enabled) Color(0xFF0A0705) else Color(0xFF1E1712)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = label,
+                        tint = if (enabled) AmberPeach else TextMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Secondary frosted dark pill button for paired dual CTAs (e.g. "It isn't working"). */
+@Composable
+fun PayMeshOutlinedPillButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    textColor: Color = TextPrimary,
+    borderColor: Color = HairlineBorderStrong,
+    backgroundColor: Color = Color(0x99120D09),
+    height: Dp = 56.dp,
+    testTag: String = "outlined_pill_button"
+) {
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
+        interactionSource = interactionSource,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .iosPressScale(interactionSource, 0.97f)
+            .testTag(testTag),
+        shape = RoundedCornerShape(50),
+        color = backgroundColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 20.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.5.sp,
+                    color = textColor
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** Shared blurred black/orange sunset ambient gradient backdrop across PayMesh. */
 @Composable
 fun PayMeshBackground(
     modifier: Modifier = Modifier,
@@ -109,31 +315,46 @@ fun PayMeshBackground(
             .fillMaxSize()
             .background(ObsidianBg)
             .drawBehind {
-                // Subtle warm copper atmospheric glow behind top dashboard region
+                // Warm copper/orange sunset sweep from bottom-left
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            HeroCopperGlow.copy(alpha = 0.22f),
-                            HeroBurntAmber.copy(alpha = 0.08f),
+                            SunsetCopperGlow.copy(alpha = 0.42f),
+                            HeroBurntAmber.copy(alpha = 0.16f),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.2f, size.height * 0.2f),
-                        radius = size.width * 0.85f
+                        center = Offset(size.width * 0.28f, size.height * 0.88f),
+                        radius = size.width * 1.1f
                     ),
-                    radius = size.width * 0.85f,
-                    center = Offset(size.width * 0.2f, size.height * 0.2f)
+                    radius = size.width * 1.1f,
+                    center = Offset(size.width * 0.28f, size.height * 0.88f)
                 )
+                // Soft warm ambient glow at top-right
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            HeroTaupeSheen.copy(alpha = 0.14f),
+                            SunsetTaupeGlow.copy(alpha = 0.34f),
+                            HeroCopperGlow.copy(alpha = 0.12f),
                             Color.Transparent
                         ),
-                        center = Offset(size.width * 0.85f, size.height * 0.08f),
-                        radius = size.width * 0.65f
+                        center = Offset(size.width * 0.92f, size.height * 0.14f),
+                        radius = size.width * 0.78f
                     ),
-                    radius = size.width * 0.65f,
-                    center = Offset(size.width * 0.85f, size.height * 0.08f)
+                    radius = size.width * 0.78f,
+                    center = Offset(size.width * 0.92f, size.height * 0.14f)
+                )
+                // Deep obsidian vignette upper-left
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.65f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.08f, size.height * 0.12f),
+                        radius = size.width * 0.62f
+                    ),
+                    radius = size.width * 0.62f,
+                    center = Offset(size.width * 0.08f, size.height * 0.12f)
                 )
             }
     ) {
@@ -521,28 +742,43 @@ fun HeroBalanceCard(
 @Composable
 fun DarkBorderedCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 24.dp,
-    backgroundColor: Color = CardSurface,
+    cornerRadius: Dp = 26.dp,
+    backgroundColor: Color = CardSurface.copy(alpha = 0.86f),
     borderColor: Color = HairlineBorder,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val shape = RoundedCornerShape(cornerRadius)
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
+            .let { if (onClick != null) it.iosPressScale(interactionSource, 0.98f) else it }
             .clip(shape)
             .let {
                 if (onClick != null) {
                     it.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = interactionSource,
                         indication = ripple(bounded = true),
-                        onClick = onClick
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onClick()
+                        }
                     )
                 } else it
             },
         shape = shape,
         color = backgroundColor,
-        border = BorderStroke(1.dp, borderColor)
+        border = BorderStroke(
+            width = 1.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.11f),
+                    borderColor.copy(alpha = 0.9f),
+                    borderColor.copy(alpha = 0.45f)
+                )
+            )
+        )
     ) {
         content()
     }
@@ -556,6 +792,7 @@ fun DotMatrixWeeklyChart(
     dotSize: Dp = 6.dp,
     dotSpacing: Dp = 5.dp,
     maxDots: Int = 5,
+    dayLabels: List<String>? = null,
     selectedDayIndex: Int? = null,
     onDayClick: ((Int) -> Unit)? = null
 ) {
@@ -570,7 +807,6 @@ fun DotMatrixWeeklyChart(
             val isHighlighted = index == activeIdx
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(dotSpacing, Alignment.Bottom),
                 modifier = Modifier
                     .weight(1f)
                     .let {
@@ -582,19 +818,37 @@ fun DotMatrixWeeklyChart(
                         } else it
                     }
             ) {
-                for (dot in maxDots downTo 1) {
-                    val visible = dot <= count
-                    Box(
-                        modifier = Modifier
-                            .size(dotSize)
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    !visible -> Color.Transparent
-                                    isHighlighted -> DotActive
-                                    else -> DotInactive
-                                }
-                            )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(dotSpacing, Alignment.Bottom)
+                ) {
+                    for (dot in maxDots downTo 1) {
+                        val visible = dot <= count
+                        Box(
+                            modifier = Modifier
+                                .size(dotSize)
+                                .clip(CircleShape)
+                                .background(
+                                    when {
+                                        !visible -> Color.Transparent
+                                        isHighlighted -> DotActive
+                                        else -> DotInactive
+                                    }
+                                )
+                        )
+                    }
+                }
+                if (dayLabels != null && index < dayLabels.size) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = dayLabels[index],
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = InterFamily,
+                            fontWeight = if (isHighlighted) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = 11.5.sp,
+                            color = if (isHighlighted) AmberPeach else TextMuted
+                        ),
+                        maxLines = 1
                     )
                 }
             }
@@ -644,6 +898,8 @@ fun FloatingBottomNavBar(
     onScanQrClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = LocalHapticFeedback.current
+    val scanInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -656,9 +912,17 @@ fun FloatingBottomNavBar(
                 .fillMaxWidth()
                 .height(68.dp),
             shape = RoundedCornerShape(36.dp),
-            color = Color(0xF0120E0B),
-            border = BorderStroke(1.dp, HairlineBorderStrong.copy(alpha = 0.65f)),
-            shadowElevation = 12.dp
+            color = Color(0xDC120D0A),
+            border = BorderStroke(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.16f),
+                        HairlineBorderStrong.copy(alpha = 0.55f)
+                    )
+                )
+            ),
+            shadowElevation = 18.dp
         ) {
             Row(
                 modifier = Modifier
@@ -680,16 +944,30 @@ fun FloatingBottomNavBar(
                     modifier = Modifier.weight(1f)
                 )
 
-                // Prominent Center Amber QR FAB inside capsule pill
+                // Prominent Center Amber QR FAB inside capsule pill with spring press & glow
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
+                        .iosPressScale(scanInteraction, 0.91f)
+                        .shadow(
+                            elevation = 12.dp,
+                            shape = CircleShape,
+                            ambientColor = AmberPeach.copy(alpha = 0.5f),
+                            spotColor = AmberPeach.copy(alpha = 0.5f)
+                        )
+                        .size(54.dp)
                         .clip(CircleShape)
-                        .background(AmberPeach)
+                        .background(
+                            brush = Brush.linearGradient(
+                                colors = listOf(ButtonGradStart, AmberPeach)
+                            )
+                        )
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = scanInteraction,
                             indication = ripple(bounded = true),
-                            onClick = onScanQrClick
+                            onClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onScanQrClick()
+                            }
                         )
                         .semantics { contentDescription = "Scan QR to pay" }
                         .testTag("nav_scan_qr_button"),
@@ -727,6 +1005,8 @@ private fun BottomNavItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
     val contentColor by animateColorAsState(
         targetValue = if (selected) AmberPeach else TextMuted,
         label = "navItemColor"
@@ -740,11 +1020,15 @@ private fun BottomNavItem(
     Column(
         modifier = modifier
             .minimumInteractiveComponentSize()
+            .iosPressScale(interactionSource, 0.92f)
             .clip(RoundedCornerShape(20.dp))
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = ripple(bounded = false, radius = 28.dp),
-                onClick = onClick
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
             )
             .padding(vertical = 6.dp)
             .testTag("nav_${tab.route}_tab"),

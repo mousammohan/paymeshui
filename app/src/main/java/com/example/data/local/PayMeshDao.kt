@@ -40,8 +40,13 @@ interface PayMeshDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransactions(transactions: List<TransactionEntity>)
 
-    @Query("UPDATE transactions SET status = :status, channelLabel = :channel WHERE id = :txnId")
-    suspend fun updateTransactionStatus(txnId: Long, status: TransactionStatus, channel: String)
+    @Query("UPDATE transactions SET status = :status, channelLabel = :channel, verificationSource = :verificationSource WHERE id = :txnId")
+    suspend fun updateTransactionStatus(
+        txnId: Long,
+        status: TransactionStatus,
+        channel: String,
+        verificationSource: String
+    )
 
     @Query("DELETE FROM transactions WHERE id = :txnId")
     suspend fun deleteTransactionById(txnId: Long)
