@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "PayMesh",
+  "description": "Offline-first UPI payment dashboard for instant QR scans, contact transfers, balance checks, and queued payments without internet.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
